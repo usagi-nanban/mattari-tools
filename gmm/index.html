@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Generic Movie Maker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="menu-bar">
+    <div class="dropdown">
+      <span class="menu-btn">ファイル(F)</span>
+      <div class="dropdown-content">
+        <div class="dropdown-item" id="menuSaveProj">💾 プロジェクトを保存</div>
+        <div class="dropdown-item" id="menuLoadProj">📂 プロジェクトを開く</div>
+        <div class="dropdown-divider"></div>
+        <div class="dropdown-item" id="menuExport">🚀 動画出力</div>
+        <div class="dropdown-item" id="menuSaveThumb">🖼 サムネイル画像として保存</div>
+        <div class="dropdown-divider"></div>
+        <div class="dropdown-item" id="menuShowAssets">🗂 素材ライブラリを管理...</div>
+      </div>
+    </div>
+    <div class="dropdown">
+      <span class="menu-btn">編集(E)</span>
+      <div class="dropdown-content">
+        <div class="dropdown-item" id="menuUndo">↩ 戻る (Ctrl+Z)</div>
+        <div class="dropdown-item" id="menuRedo">↪ やり直し (Ctrl+Y)</div>
+        <div class="dropdown-divider"></div>
+        <div class="dropdown-item" id="menuOpenSettings">⚙ 設定...</div>
+      </div>
+    </div>
+    <div class="dropdown">
+      <span class="menu-btn">表示(V)</span>
+      <div class="dropdown-content">
+        <div class="dropdown-item" id="menuShowMissingAssets">🧩 復元待ちのファイル一覧...</div>
+      </div>
+    </div>
+    <div class="dropdown">
+      <span class="menu-btn">ヘルプ(H)</span>
+      <div class="dropdown-content">
+        <div class="dropdown-item" id="menuHelp">❓ 操作方法・ヘルプ</div>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="projFileInput" accept=".vproj,.json" style="display: none;">
+
+  <header>
+    <div class="logo">🎬 Movie Editor <span style="font-size:0.65rem; color:var(--accent-hover); font-weight:normal;">Web Edition</span></div>
+    <div class="toolbar-group">
+      <button id="splitClipBtn" title="選択対象を分割 (Ctrl+B)">✂ カット</button>
+      <button id="deleteClipToolbarBtn" class="danger" title="選択対象を削除">🗑 削除</button>
+      <div style="width:1px; height:16px; background:var(--border); margin:0 4px;"></div>
+      <label style="font-size:0.72rem;color:#ccc;">FPS:</label>
+      <select id="exportFpsSelect" title="書き出しフレームレート">
+        <option value="30" selected>30 fps</option><option value="60">60 fps</option><option value="24">24 fps</option><option value="25">25 fps</option><option value="50">50 fps</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="workspace" id="workspace">
+    <div class="panel assets-panel" id="assetsPanel">
+      <div class="panel-header">📁 素材ライブラリ</div>
+      <div class="upload-box" id="dropArea">
+        ファイルを選択・ドロップ<br>
+        <small>(動画, 音声, 画像/GIF)</small>
+        <input type="file" id="fileInput" accept="video/*,audio/*,image/*" multiple style="display: none;">
+      </div>
+      <div class="asset-list" id="assetList"></div>
+    </div>
+
+    <div class="resizer resizer-v" id="resizerAssets" title="ドラッグして幅を変更"></div>
+
+    <div class="panel preview-panel" id="previewPanel">
+      <div class="canvas-container">
+        <canvas id="previewCanvas" width="1920" height="1080"></canvas>
+      </div>
+      <div class="playback-controls">
+        <button id="stopBtn">⏮ 停止</button>
+        <button id="playBtn" class="primary">▶ 再生</button>
+        <label style="margin-left:8px; color:#ccc; font-size:0.75rem;">速度:</label>
+        <select id="previewSpeedSelect">
+          <option value="0.25">0.25x</option>
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2.0x</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="resizer resizer-v" id="resizerProps" title="ドラッグして幅を変更"></div>
+
+    <div class="panel properties-panel" id="propertiesPanel">
+      <div class="panel-header">
+        <span>⚙️ アイテム設定</span>
+        <button id="deselectBtn" style="font-size: 0.65rem; padding: 1px 6px;" title="選択を解除">選択解除</button>
+      </div>
+      
+      <div id="noSelectionMsg" style="color: var(--text-muted); padding: 12px; font-style: italic;">
+        タイムライン上のアイテムを選択すると詳細を設定できます。
+      </div>
+
+      <div id="multiSelectionMsg" style="display: none; padding: 12px; color: #38bdf8; font-weight: bold;">
+        <span id="multiCount">0</span> 個のアイテムを選択中
+        <div id="multiSelectionHint" style="margin-top:6px; color:var(--text-muted); font-size:0.68rem; line-height:1.5; font-weight:normal;">変更した設定は選択中の全アイテムに適用されます。</div>
+      </div>
+
+      <div id="clipProps" class="prop-body" style="display: none;">
+        
+        <div class="prop-section">
+          <div class="prop-section-title">基本設定</div>
+          <div class="prop-group" style="margin-bottom:6px;">
+            <label style="color:var(--text-muted); font-size:0.7rem;">名前</label>
+            <input type="text" id="propClipName" style="width: 100%;">
+          </div>
+          <div class="prop-group" style="margin-bottom:6px;">
+            <div class="prop-row">
+              <div style="flex:1;">
+                <label style="color:var(--text-muted); font-size:0.7rem;">開始位置(秒)</label>
+                <input type="number" id="propStartTime" step="0.1" style="width: 100%;">
+              </div>
+              <div style="flex:1;">
+                <label style="color:var(--text-muted); font-size:0.7rem;">長さ(秒)</label>
+                <input type="number" id="propDuration" step="0.001" min="0.001" style="width: 100%;">
+              </div>
+            </div>
+          </div>
+          <div id="sourcePositionGroup" class="prop-group" style="display:none; margin-bottom:8px; padding:7px; border:1px solid var(--border); border-radius:4px;">
+            <label style="color:var(--text-muted); font-size:0.7rem;">素材の再生開始位置（素材内・秒）</label>
+            <input type="number" id="propSourceOffset" min="0" step="0.1" style="width:100%; margin:3px 0 6px;">
+            <div id="sourcePositionInfo" style="font-size:0.68rem; line-height:1.55; white-space:pre-line; color:var(--text-muted);"></div>
+          </div>
+          <div class="prop-group" id="basicFadeGroup" style="margin-bottom:6px;">
+            <div class="prop-row">
+              <div style="flex:1;">
+                <label style="color:var(--text-muted); font-size:0.7rem;">フェードイン(秒)</label>
+                <input type="number" id="propFadeIn" step="0.1" min="0" value="0" style="width:100%;">
+              </div>
+              <div style="flex:1;">
+                <label style="color:var(--text-muted); font-size:0.7rem;">フェードアウト(秒)</label>
+                <input type="number" id="propFadeOut" step="0.1" min="0" value="0" style="width:100%;">
+              </div>
+            </div>
+          </div>
+          <div class="prop-group">
+            <label style="color:var(--text-muted); font-size:0.7rem;">トラック</label>
+            <select id="propTrackSelect" style="width: 100%;"></select>
+          </div>
+          <div id="basicAudioControlsGroup" class="prop-group" style="display:none; margin-top:7px;">
+            <div class="effect-subsection-title">音量（基本設定）</div>
+            <div id="param_volume_basic"></div>
+          </div>
+        </div>
+
+        <div id="playbackRateGroup" class="prop-section" style="display: none;">
+          <div class="prop-section-title">再生速度設定</div>
+          <div id="param_playbackRate"></div>
+        </div>
+
+        <div id="bulkCommonTransformGroup" class="prop-section" style="display:none;">
+          <div class="prop-section-title">選択アイテムの一括パラメータ</div>
+          <div class="effect-panel-note">選択中のアイテムのうち、その設定項目に対応しているものすべてに適用します。固定・直線移動・加減速なども指定できます。</div>
+          <div class="bulk-common-grid">
+            <div class="bulk-common-control bulk-common-static" data-bulk-common="start">
+              <label>開始位置 (秒)</label><input class="bulk-common-static-value" type="number" min="0" step="0.1">
+            </div>
+            <div class="bulk-common-control bulk-common-static" data-bulk-common="duration">
+              <label>長さ (秒)</label><input class="bulk-common-static-value" type="number" min="0.001" step="0.001">
+            </div>
+            <div class="bulk-common-control" data-bulk-common="posX">
+              <label>X位置 (%)</label><div class="bulk-common-mode-values"><select class="bulk-common-mode"><option value="none">固定</option><option value="linear">直線移動</option><option value="easeInOut">加減速</option><option value="easeIn">イーズイン</option><option value="easeOut">イーズアウト</option></select><input class="bulk-common-start" type="number" placeholder="開始値" min="-10000" max="10000" step="0.1"><input class="bulk-common-end" type="number" placeholder="終了値" min="-10000" max="10000" step="0.1"><label class="bulk-easing-wrap">加減速 <input class="bulk-common-easing" type="range" min="1" max="8" step="0.25" value="3"><output>3</output></label></div>
+            </div>
+            <div class="bulk-common-control" data-bulk-common="posY">
+              <label>Y位置 (%)</label><div class="bulk-common-mode-values"><select class="bulk-common-mode"><option value="none">固定</option><option value="linear">直線移動</option><option value="easeInOut">加減速</option><option value="easeIn">イーズイン</option><option value="easeOut">イーズアウト</option></select><input class="bulk-common-start" type="number" placeholder="開始値" min="-10000" max="10000" step="0.1"><input class="bulk-common-end" type="number" placeholder="終了値" min="-10000" max="10000" step="0.1"><label class="bulk-easing-wrap">加減速 <input class="bulk-common-easing" type="range" min="1" max="8" step="0.25" value="3"><output>3</output></label></div>
+            </div>
+            <div class="bulk-common-control" data-bulk-common="scale">
+              <label>拡大率 (%)</label><div class="bulk-common-mode-values"><select class="bulk-common-mode"><option value="none">固定</option><option value="linear">直線移動</option><option value="easeInOut">加減速</option><option value="easeIn">イーズイン</option><option value="easeOut">イーズアウト</option></select><input class="bulk-common-start" type="number" placeholder="開始値" min="1" max="500" step="1"><input class="bulk-common-end" type="number" placeholder="終了値" min="1" max="500" step="1"><label class="bulk-easing-wrap" style="display:none;">加減速 <input class="bulk-common-easing" type="range" min="1" max="8" step="0.25" value="3"><output>3</output></label></div>
+            </div>
+            <div class="bulk-common-control" data-bulk-common="scaleX">
+              <label>幅 (%)</label><div class="bulk-common-mode-values"><select class="bulk-common-mode"><option value="none">固定</option><option value="linear">直線移動</option><option value="easeInOut">加減速</option><option value="easeIn">イーズイン</option><option value="easeOut">イーズアウト</option></select><input class="bulk-common-start" type="number" placeholder="開始値" min="1" max="200" step="1"><input class="bulk-common-end" type="number" placeholder="終了値" min="1" max="200" step="1"><label class="bulk-easing-wrap" style="display:none;">加減速 <input class="bulk-common-easing" type="range" min="1" max="8" step="0.25" value="3"><output>3</output></label></div>
+            </div>
+            <div class="bulk-common-control" data-bulk-common="scaleY">
+              <label>高さ (%)</label><div class="bulk-common-mode-values"><select class="bulk-common-mode"><option value="none">固定</option><option value="linear">直線移動</option><option value="easeInOut">加減速</option><option value="easeIn">イーズイン</option><option value="easeOut">イーズアウト</option></select><input class="bulk-common-start" type="number" placeholder="開始値" min="1" max="200" step="1"><input class="bulk-common-end" type="number" placeholder="終了値" min="1" max="200" step="1"><label class="bulk-easing-wrap" style="display:none;">加減速 <input class="bulk-common-easing" type="range" min="1" max="8" step="0.25" value="3"><output>3</output></label></div>
+            </div>
+            <div class="bulk-common-control" data-bulk-common="effectStrength">
+              <label>エフェクト強度 / ピクセル</label><div class="bulk-common-mode-values"><select class="bulk-common-mode"><option value="none">固定</option><option value="linear">直線移動</option><option value="easeInOut">加減速</option><option value="easeIn">イーズイン</option><option value="easeOut">イーズアウト</option></select><input class="bulk-common-start" type="number" placeholder="開始値" min="1" max="200" step="1"><input class="bulk-common-end" type="number" placeholder="終了値" min="1" max="200" step="1"><label class="bulk-easing-wrap" style="display:none;">加減速 <input class="bulk-common-easing" type="range" min="1" max="8" step="0.25" value="3"><output>3</output></label></div>
+            </div>
+            <div class="bulk-common-control" data-bulk-common="rotation">
+              <label>回転 (度)</label><div class="bulk-common-mode-values"><select class="bulk-common-mode"><option value="none">固定</option><option value="linear">直線移動</option><option value="easeInOut">加減速</option><option value="easeIn">イーズイン</option><option value="easeOut">イーズアウト</option></select><input class="bulk-common-start" type="number" placeholder="開始値" min="-360" max="360" step="1"><input class="bulk-common-end" type="number" placeholder="終了値" min="-360" max="360" step="1"><label class="bulk-easing-wrap" style="display:none;">加減速 <input class="bulk-common-easing" type="range" min="1" max="8" step="0.25" value="3"><output>3</output></label></div>
+            </div>
+            <div class="bulk-common-control" data-bulk-common="opacity">
+              <label>不透明度 (%)</label><div class="bulk-common-mode-values"><select class="bulk-common-mode"><option value="none">固定</option><option value="linear">直線移動</option><option value="easeInOut">加減速</option><option value="easeIn">イーズイン</option><option value="easeOut">イーズアウト</option></select><input class="bulk-common-start" type="number" placeholder="開始値" min="0" max="100" step="1"><input class="bulk-common-end" type="number" placeholder="終了値" min="0" max="100" step="1"><label class="bulk-easing-wrap" style="display:none;">加減速 <input class="bulk-common-easing" type="range" min="1" max="8" step="0.25" value="3"><output>3</output></label></div>
+            </div>
+            <div class="bulk-common-control" data-bulk-common="volume">
+              <label>音量 (%)</label><div class="bulk-common-mode-values"><select class="bulk-common-mode"><option value="none">固定</option><option value="linear">直線移動</option><option value="easeInOut">加減速</option><option value="easeIn">イーズイン</option><option value="easeOut">イーズアウト</option></select><input class="bulk-common-start" type="number" placeholder="開始値" min="0" max="1000" step="1"><input class="bulk-common-end" type="number" placeholder="終了値" min="0" max="1000" step="1"><label class="bulk-easing-wrap" style="display:none;">加減速 <input class="bulk-common-easing" type="range" min="1" max="8" step="0.25" value="3"><output>3</output></label></div>
+            </div>
+            <div class="bulk-common-control bulk-common-static" data-bulk-common="fadeIn">
+              <label>フェードイン (秒)</label><input class="bulk-common-static-value" type="number" min="0" step="0.1">
+            </div>
+            <div class="bulk-common-control bulk-common-static" data-bulk-common="fadeOut">
+              <label>フェードアウト (秒)</label><input class="bulk-common-static-value" type="number" min="0" step="0.1">
+            </div>
+          </div>
+          <small class="bulk-common-footnote">表示値は最初の対象アイテムの設定です。変更すると同じ項目を持つ全対象へ適用します。「開始値 → 終了値」は各アイテムの長さに合わせて補間します。</small>
+        </div>
+
+        <div id="transformPropsGroup" class="prop-section" style="display: none;">
+          <div class="prop-section-title">描画・位置・不透明度</div>
+          <div id="param_posX"></div>
+          <div id="param_posY"></div>
+          <div id="param_scale"></div>
+          <div id="param_rotation"></div>
+          <div id="param_opacity"></div>
+          <div class="prop-section" style="margin-top:6px;">
+            <div class="prop-section-title">表示サイズ・アスペクト比</div>
+            <label style="display:flex;align-items:center;gap:6px;margin-bottom:6px;"><input type="checkbox" id="propAspectLock" checked> 縦横比を固定</label>
+            <div class="prop-row">
+              <div style="flex:1"><label>幅(px)</label><input id="propMediaWidth" type="number" min="1" max="16384" step="1" style="width:100%"></div>
+              <div style="flex:1"><label>高さ(px)</label><input id="propMediaHeight" type="number" min="1" max="16384" step="1" style="width:100%"></div>
+            </div>
+            <small style="color:var(--text-muted)">固定を外すと幅・高さを個別に指定できます。</small>
+          </div>
+        </div>
+
+        <div id="textPropsGroup" class="prop-section" style="display: none;">
+          <div class="prop-section-title">字幕テキスト設定</div>
+          <div style="margin-bottom:6px;">
+            <label style="color:var(--text-muted); font-size:0.7rem;">テキスト (改行可能)</label>
+            <textarea id="propTextContent" style="width: 100%; height: 70px; resize: vertical;"></textarea>
+          </div>
+          <div style="margin-bottom:6px;">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="propTextVertical"> 縦書きにする
+            </label>
+          </div>
+          <div style="margin-bottom:6px;">
+            <label style="color:var(--text-muted); font-size:0.7rem;">横方向の揃え</label>
+            <select id="propTextHAlign" style="width: 100%;">
+              <option value="left">左揃え</option>
+              <option value="center">中央揃え</option>
+              <option value="right">右揃え</option>
+            </select>
+          </div>
+          <div style="margin-bottom:6px;">
+            <label style="color:var(--text-muted); font-size:0.7rem;">縦方向の揃え</label>
+            <select id="propTextVAlign" style="width: 100%;">
+              <option value="top">上揃え</option>
+              <option value="middle">中央揃え</option>
+              <option value="bottom">下揃え</option>
+            </select>
+          </div>
+          <div style="margin-bottom:6px;">
+            <label style="color:var(--text-muted); font-size:0.7rem;">フォント（同梱フォントはオフライン利用可能）</label>
+            <select id="propFontFamily" style="width: 100%;">
+              <option value="sans-serif">標準ゴシック（OS標準）</option>
+              <option value="serif">標準明朝（OS標準）</option>
+              <option value="'Meiryo', 'Meiryo UI', sans-serif">メイリオ（Windows）</option>
+              <option value="'Yu Gothic', 'Yu Gothic UI', sans-serif">游ゴシック（Windows）</option>
+              <option value="'MS Gothic', 'MS PGothic', monospace">ＭＳ ゴシック（Windows）</option>
+              <option value="'BIZ UDPGothic', 'BIZ UDGothic', sans-serif">BIZ UDPゴシック（Windows）</option>
+              <option value="'Hiragino Kaku Gothic ProN', 'Hiragino Sans', sans-serif">ヒラギノ角ゴ（Mac）</option>
+              <option value="'Osaka', sans-serif">Osaka（Mac）</option>
+              <option value="'Yu Mincho', 'MS Mincho', serif">游明朝／ＭＳ 明朝（Windows）</option>
+              <option value="'Hiragino Mincho ProN', 'Yu Mincho', serif">ヒラギノ明朝（Mac）</option>
+              <option value="'Noto Sans JP', 'Noto Sans CJK JP', sans-serif">Noto Sans JP（同梱・オフライン）</option>
+              <option value="'Noto Serif JP', 'Noto Serif CJK JP', serif">Noto Serif JP（同梱・オフライン）</option>
+              <option value="'Noto Sans Mono JP', monospace">Noto Sans Mono JP（同梱・オフライン）</option>
+              <option value="monospace">等幅（OS標準）</option>
+            </select>
+          </div>
+          <div style="margin-bottom:6px;">
+            <div class="prop-row">
+              <div style="flex:1;">
+                <label style="color:var(--text-muted); font-size:0.7rem;">文字の太さ</label>
+                <select id="propFontWeight" style="width: 100%;">
+                  <option value="400">標準 (400)</option>
+                  <option value="500">中太 (500)</option>
+                  <option value="600">太め (600)</option>
+                  <option value="700">太字 (700)</option>
+                  <option value="800">特太 (800)</option>
+                  <option value="900">極太 (900)</option>
+                </select>
+              </div>
+              <div style="flex:1; display:flex; align-items:flex-end; padding-bottom:4px;">
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                  <input type="checkbox" id="propFontStyleItalic"> 斜体 (Italic)
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin:6px 0;">
+            <label style="color:var(--text-muted);font-size:0.7rem;">太さ補正(px) <span style="font-size:0.65rem;">※数値で微調整</span></label>
+            <input type="number" id="propFontThickness" value="0" min="0" max="30" step="0.5" style="width:100%;">
+          </div>
+          <div id="param_textPosX"></div>
+          <div id="param_textPosY"></div>
+          <div id="param_fontSize"></div>
+          <div id="param_textRotation"></div>
+          <div id="param_textOpacity"></div>
+
+          <div style="margin-bottom:6px;">
+            <div class="prop-row">
+              <div style="flex:1;">
+                <label style="color:var(--text-muted); font-size:0.7rem;">文字色 / 縁取り色</label>
+                <div class="prop-row">
+                  <input type="color" id="propTextColor" value="#ffffff" style="flex:1; height:24px;">
+                  <input type="color" id="propStrokeColor" value="#000000" style="flex:1; height:24px;">
+                </div>
+              </div>
+              <div style="width: 70px;">
+                <label style="color:var(--text-muted); font-size:0.7rem;">縁サイズ(px)</label>
+                <input type="number" id="propStrokeSize" value="8" min="0" max="100" style="width:100%;">
+              </div>
+            </div>
+          </div>
+          <div class="pattern-controls" id="textPatternControls">
+            <div class="prop-section-title" style="margin-top:8px;">文字の柄</div>
+            <label>塗り方</label>
+            <select id="propTextPattern" style="width:100%;"><option value="solid">単色</option><option value="diagonal">斜線</option><option value="ichimatsu">市松模様</option><option value="seigaiha">青海波</option><option value="shippo">七宝</option><option value="kikkou">亀甲</option><option value="uroko">鱗</option><option value="sayagata">紗綾形</option><option value="yagasuri">矢絣</option><option value="asanoha">麻の葉</option></select>
+            <div class="prop-row">
+              <div style="flex:1;"><label>模様の背景色</label><input type="color" id="propTextPatternBg" value="#172554" style="width:100%;height:24px;"></div>
+              <div style="flex:1;"><label>模様の大きさ (px)</label><input type="number" id="propTextPatternSize" min="8" max="512" step="1" value="64" style="width:100%;"></div>
+            </div>
+          </div>
+          <div style="margin-bottom:6px;">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="propBgEnable"> 背景（座布団）を表示
+            </label>
+            <input type="color" id="propBgColor" value="#000000" style="width:100%; height:24px; margin-top:4px;">
+          </div>
+        </div>
+
+        <!-- 映像エフェクト領域の設定 -->
+        <div id="effectPropsGroup" class="prop-section" style="display: none;">
+          <div class="prop-section-title">🎬 映像エフェクト（領域指定）</div>
+          <div class="effect-panel-note">タイムライン上のエフェクトアイテムで指定した範囲に、下の映像を加工します。</div>
+          <div style="margin-bottom:6px;">
+            <label style="color:var(--text-muted); font-size:0.7rem;">エフェクト種類</label>
+            <select id="propEffectType" style="width: 100%;">
+              <option value="mosaic">モザイク (Mosaic)</option>
+              <option value="blur">ぼかし (Blur)</option>
+              <option value="zoom">拡大 / ズーム (Magnify)</option>
+            </select>
+          </div>
+          <div style="margin-bottom:6px;">
+            <label style="color:var(--text-muted); font-size:0.7rem;">適用領域の形状</label>
+            <select id="propEffectShape" style="width: 100%;">
+              <option value="rect">四角形 (Rectangle)</option>
+              <option value="ellipse">円 / 楕円 (Ellipse)</option>
+            </select>
+          </div>
+          <div id="param_effectStrength"></div>
+          <div id="param_effectPosX"></div>
+          <div id="param_effectPosY"></div>
+          <div id="param_effectScaleX"></div>
+          <div id="param_effectScaleY"></div>
+          <div id="param_effectRotation"></div>
+          <div id="param_effectOpacity"></div>
+        </div>
+
+        <!-- 図形設定 -->
+        <div id="shapePropsGroup" class="prop-section" style="display: none;">
+          <div class="prop-section-title">🔷 図形設定</div>
+          <div style="margin-bottom:6px;">
+            <label style="color:var(--text-muted); font-size:0.7rem;">図形の種類</label>
+            <select id="propShapeType" style="width: 100%;">
+              <option value="rect">四角形 (Rectangle)</option>
+              <option value="ellipse">円 / 楕円 (Ellipse)</option>
+              <option value="triangle">三角形 (角度変更可能)</option>
+              <option value="polygon">正多角形</option>
+              <option value="star">星型 (Star)</option>
+              <option value="line">直線 (Line)</option>
+            </select>
+          </div>
+          <div class="prop-row" style="margin-bottom:6px;">
+            <div style="flex:1;"><label>三角形の頂点角度 (°)</label><input type="number" id="propShapeTriangleAngle" min="10" max="150" step="1" value="60" style="width:100%;"></div>
+            <div style="flex:1;"><label>正多角形の辺数</label><input type="number" id="propShapePolygonSides" min="3" max="16" step="1" value="6" style="width:100%;"></div>
+          </div>
+          <div style="margin-bottom:6px;">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="propShapeFillEnable" checked> 塗りつぶしを有効化
+            </label>
+          </div>
+          <div style="margin-bottom:6px;">
+            <div class="prop-row">
+              <div style="flex:1;">
+                <label style="color:var(--text-muted); font-size:0.7rem;">塗りつぶし色</label>
+                <input type="color" id="propShapeFillColor" value="#38bdf8" style="width:100%; height:24px;">
+              </div>
+              <div style="flex:1;">
+                <label style="color:var(--text-muted); font-size:0.7rem;">枠線色</label>
+                <input type="color" id="propShapeStrokeColor" value="#ffffff" style="width:100%; height:24px;">
+              </div>
+            </div>
+          </div>
+          <div class="pattern-controls" id="shapePatternControls">
+            <div class="prop-section-title">塗りつぶしの柄</div>
+            <label>塗り方</label>
+            <select id="propShapePattern" style="width:100%;"><option value="solid">単色</option><option value="diagonal">斜線</option><option value="ichimatsu">市松模様</option><option value="seigaiha">青海波</option><option value="shippo">七宝</option><option value="kikkou">亀甲</option><option value="uroko">鱗</option><option value="sayagata">紗綾形</option><option value="yagasuri">矢絣</option><option value="asanoha">麻の葉</option></select>
+            <div class="prop-row">
+              <div style="flex:1;"><label>模様の背景色</label><input type="color" id="propShapePatternBg" value="#0f172a" style="width:100%;height:24px;"></div>
+              <div style="flex:1;"><label>模様の大きさ (px)</label><input type="number" id="propShapePatternSize" min="8" max="512" step="1" value="64" style="width:100%;"></div>
+            </div>
+          </div>
+          <div style="margin-bottom:6px;">
+            <label style="color:var(--text-muted); font-size:0.7rem;">枠線の太さ(px)</label>
+            <input type="number" id="propShapeStrokeSize" value="4" min="0" max="100" style="width:100%;">
+          </div>
+          <div style="margin-bottom:6px;">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="propShapeStrokeTransparent"> 縁取りなし
+            </label>
+          </div>
+          <div id="param_shapePosX"></div>
+          <div id="param_shapePosY"></div>
+          <div id="param_shapeScaleX"></div>
+          <div id="param_shapeScaleY"></div>
+          <div id="param_shapeRotation"></div>
+          <div id="param_shapeOpacity"></div>
+        </div>
+
+        <div id="chromaPropsGroup" class="prop-section effect-stack" style="display: none;">
+          <div class="prop-section-title">🎬 映像エフェクト</div>
+          <div class="effect-panel-note">画像・動画・テキスト・図形に適用する効果です。使わない効果はカードを折りたたんでおけます。</div>
+          <section class="effect-card" data-effect-card="chroma">
+            <div class="effect-card-header">
+              <span class="effect-card-name">クロマキー</span>
+              <div class="effect-card-actions">
+                <button type="button" class="effect-card-reset" data-effect-reset="chroma" title="初期設定に戻す">初期化</button>
+                <span class="effect-card-drag" draggable="true" title="ドラッグして並べ替え" aria-label="並べ替え">⠿</span>
+                <label class="effect-enabled-toggle"><input type="checkbox" id="propChromaEnable"> 有効</label>
+                <button type="button" class="effect-collapse-btn" data-effect-collapse="chroma" aria-expanded="true" title="設定を折りたたむ">▾</button>
+              </div>
+            </div>
+            <div class="effect-card-content" data-effect-content="chroma">
+              <div class="effect-panel-note">指定した色を透明にします。</div>
+              <div class="prop-row">
+                <div style="flex:1;">
+                  <label style="color:var(--text-muted); font-size:0.7rem;">キーカラー</label>
+                  <input type="color" id="propChromaColor" value="#00ff00" style="width:100%; height:24px;">
+                </div>
+                <div style="flex:1;">
+                  <label style="color:var(--text-muted); font-size:0.7rem;">許容値 (閾値)</label>
+                  <input type="number" id="propChromaThreshold" value="40" min="1" max="200" style="width:100%;">
+                </div>
+              </div>
+            </div>
+          </section>
+          <div class="effect-subsection-title" style="margin-top:10px;">追加エフェクト</div>
+          <div class="effect-add-row">
+            <select id="videoEffectTypeSelect" aria-label="追加する映像エフェクト">
+              <option value="brightness">明るさ</option>
+              <option value="contrast">コントラスト</option>
+              <option value="saturate">彩度</option>
+              <option value="outline">縁取り（透過部分の輪郭）</option>
+              <option value="blur">ぼかし（アイテム全体）</option>
+              <option value="edge-blur">境界ぼかし</option>
+              <option value="mosaic">モザイク（アイテム全体）</option>
+              <option value="clip">クリッピング</option>
+              <option value="round-corners">角丸</option>
+              <option value="rotate3d">3D回転（X・Y・Z軸）</option>
+            </select>
+            <button type="button" id="addVideoEffectBtn">＋ 追加</button>
+          </div>
+          <div id="videoEffectList" aria-live="polite"></div>
+        </div>
+
+        <div id="audioPropsGroup" class="prop-section effect-stack" style="display: none;">
+          <div class="prop-section-title">🔊 音声エフェクト</div>
+          <div class="effect-panel-note">基本設定にもある音量・フェードを、こちらからも調整できます。設定値は基本設定と共有されます。</div>
+          <section class="effect-card" data-effect-card="volume">
+            <div class="effect-card-header">
+              <span class="effect-card-name">音量</span>
+              <div class="effect-card-actions">
+                <button type="button" class="effect-card-reset" data-effect-reset="volume" title="初期設定に戻す">初期化</button>
+                <span class="effect-card-drag" draggable="true" title="ドラッグして並べ替え" aria-label="並べ替え">⠿</span>
+                <span class="effect-card-tag">基本設定と共有</span>
+                <button type="button" class="effect-collapse-btn" data-effect-collapse="volume" aria-expanded="true" title="設定を折りたたむ">▾</button>
+              </div>
+            </div>
+            <div class="effect-card-content" data-effect-content="volume">
+              <div id="param_volume"></div>
+            </div>
+          </section>
+          <section class="effect-card" data-effect-card="fade">
+            <div class="effect-card-header">
+              <span class="effect-card-name">音量フェード</span>
+              <div class="effect-card-actions">
+                <button type="button" class="effect-card-reset" data-effect-reset="fade" title="初期設定に戻す">初期化</button>
+                <span class="effect-card-drag" draggable="true" title="ドラッグして並べ替え" aria-label="並べ替え">⠿</span>
+                <span class="effect-card-tag">基本設定と共有</span>
+                <button type="button" class="effect-collapse-btn" data-effect-collapse="fade" aria-expanded="true" title="設定を折りたたむ">▾</button>
+              </div>
+            </div>
+            <div class="effect-card-content" data-effect-content="fade">
+              <div class="prop-group" id="audioFadeGroup" style="margin:6px 0;">
+                <div class="prop-row">
+                  <div style="flex:1;">
+                    <label style="color:var(--text-muted); font-size:0.7rem;">フェードイン(秒)</label>
+                    <input type="number" id="propFadeInEffect" step="0.1" min="0" value="0" style="width: 100%;">
+                  </div>
+                  <div style="flex:1;">
+                    <label style="color:var(--text-muted); font-size:0.7rem;">フェードアウト(秒)</label>
+                    <input type="number" id="propFadeOutEffect" step="0.1" min="0" value="0" style="width: 100%;">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <div class="effect-subsection-title" style="margin-top:10px;">追加音声エフェクト</div>
+          <div class="effect-add-row">
+            <select id="audioEffectTypeSelect" aria-label="追加する音声エフェクト">
+              <option value="equalizer">イコライザー（10バンド）</option>
+              <option value="pan">左右バランス</option>
+              <option value="reverb">リバーブ（残響）</option>
+              <option value="pitch">音程変更</option>
+            </select>
+            <button type="button" id="addAudioEffectBtn">＋ 追加</button>
+          </div>
+          <div id="audioEffectList" aria-live="polite"></div>
+          <div class="effect-global-settings">
+            <div class="effect-subsection-title">書き出し時の共通設定</div>
+            <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:0.8rem;">
+              <input type="checkbox" id="exportLimiterEnabled" checked>
+              ピークリミッターを使用（音割れを抑える）
+            </label>
+            <div class="effect-panel-note">この設定は選択中のアイテムだけでなく、書き出し全体に適用されます。</div>
+          </div>
+        </div>
+
+        <button id="deleteClipBtn" class="danger" style="width: 100%; margin-top: 10px;">🗑 選択アイテムを削除</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="resizer resizer-h" id="resizerTimeline" title="ドラッグして高さを変更"></div>
+
+  <div class="panel timeline-panel" id="timelinePanel">
+    <div class="quick-dialogue-bar">
+      <span style="font-weight:bold; color:var(--accent-hover);">💬 簡易字幕/セリフ入力:</span>
+      <input type="text" id="quickSubInput" placeholder="セリフ・字幕を入力して Enter で現在位置に追加...">
+      <button id="quickSubBtn" class="primary">追加</button>
+    </div>
+
+    <div class="timeline-toolbar">
+      <div class="time-display">
+        <input type="text" id="timeInput" value="00:00.00">
+        <span>/</span>
+        <span id="timeTotal" style="margin-left:4px;">00:10.00</span>
+      </div>
+      <button id="addTextBtn">＋ 字幕</button>
+      <button id="addEffectBtn">＋ エフェクト</button>
+      <button id="addShapeBtn">＋ 図形</button>
+      <button id="addTrackBtn">＋ トラック</button>
+      <button id="snapToggleBtn" class="active" title="吸着（補正）機能のON/OFF">🧲 スナップ: ON</button>
+      <div style="flex:1;"></div>
+      <label style="font-size: 0.72rem; color: #aaa;">ズーム:</label>
+      <input type="range" id="zoomRange" min="5" max="200" value="30" style="width: 80px;">
+    </div>
+
+    <div class="timeline-body">
+      <div class="track-headers" id="trackHeaders"></div>
+      <div class="tracks-scroll-area" id="tracksScrollArea">
+        <div class="ruler-container" id="rulerCanvas"></div>
+        <div class="tracks-content" id="tracksContent">
+          <div class="playhead" id="playhead">
+            <div class="playhead-handle" id="playheadHandle"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="settingsModal" aria-hidden="true">
+    <div class="modal-content settings-modal-content" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="settings-modal-header">
+        <h3 id="settingsModalTitle">⚙ 設定</h3>
+        <button type="button" id="closeSettingsBtn" aria-label="閉じる">✕</button>
+      </div>
+      <section class="settings-section" id="previewSettingsSection">
+        <div class="settings-section-heading"><strong>プレビュー・プロジェクト</strong><button type="button" class="settings-reset-btn" id="resetPreviewSettingsBtn">この項目を初期化</button></div>
+        <div class="settings-row">
+          <label for="aspectRatioSelect">プレビュー画面比</label>
+          <select id="aspectRatioSelect">
+            <option value="16:9">16:9 (横動画)</option><option value="9:16">9:16 (縦動画)</option><option value="1:1">1:1 (スクエア)</option><option value="custom">カスタム</option>
+          </select>
+        </div>
+        <div class="settings-row settings-dimensions">
+          <label for="projectWidthInput">幅</label><input id="projectWidthInput" type="number" min="1" max="16384" step="1" value="1920">
+          <label for="projectHeightInput">高さ</label><input id="projectHeightInput" type="number" min="1" max="16384" step="1" value="1080">
+        </div>
+        <div class="settings-row">
+          <label for="previewZoomRange">プレビュー表示サイズ</label><input type="range" id="previewZoomRange" min="30" max="150" value="100"><span id="previewZoomVal">100%</span>
+          <button type="button" id="previewZoomResetBtn">リセット</button>
+        </div>
+        <div class="settings-row">
+          <label for="assetLibraryPreviewToggle">素材ライブラリのプレビュー</label>
+          <label class="settings-inline-toggle"><input type="checkbox" id="assetLibraryPreviewToggle"> 画像・動画・音声のプレビューを表示する</label>
+        </div>
+        <div class="settings-row">
+          <label for="previewAlignSnapToggle">プレビュー位置合わせ補助</label>
+          <label class="settings-inline-toggle"><input type="checkbox" id="previewAlignSnapToggle" checked> 吸着・ガイドを有効にする</label>
+        </div>
+        <p class="settings-note">画面比・幅・高さはプロジェクトに適用されます。表示サイズは編集画面での見え方のみ変更します。素材ライブラリのプレビューは素材データを必要なカードだけ読み込むため、オンにするとメモリ使用量が増える場合があります。位置合わせ補助は、素材を画面中央や端に近づけたときに吸着します。</p>
+      </section>
+      <section class="settings-section" id="customFontSettingsSection">
+        <div class="settings-section-heading"><strong>ユーザーフォント</strong></div>
+        <p class="settings-note">フォントファイル（.ttf / .otf / .woff / .woff2）を選択するか、フォントフォルダを選択してください。読み込んだフォントはこのブラウザの保存領域に保管され、次回起動時も利用できます。フォントファイル自体はアプリのfontsフォルダへ置く必要はありません。</p>
+        <div class="settings-row"><button type="button" id="importCustomFontsBtn">フォントファイル／フォルダを追加</button><input id="customFontFilesInput" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" multiple webkitdirectory directory style="display:none"></div>
+        <div id="customFontList" class="custom-font-list"><span class="settings-note">登録フォントはありません。</span></div>
+      </section>
+      <section class="settings-section" id="defaultItemSettingsSection">
+        <div class="settings-section-heading"><strong>アイテムのデフォルト設定</strong><button type="button" class="settings-reset-btn" id="resetItemDefaultsBtn">この項目を初期化</button></div>
+        <div class="settings-subheading">動画・画像</div>
+        <div class="settings-row"><label for="defaultMediaScale">拡大率</label><input id="defaultMediaScale" type="number" min="1" max="1000" value="100">%</div>
+        <div class="settings-row"><label for="defaultMediaOpacity">不透明度</label><input id="defaultMediaOpacity" type="number" min="0" max="100" value="100">%</div>
+        <div class="settings-row"><label for="defaultMediaPosX">初期X位置</label><input id="defaultMediaPosX" type="number" min="-10000" max="10000" value="50">%</div>
+        <div class="settings-row"><label for="defaultMediaPosY">初期Y位置</label><input id="defaultMediaPosY" type="number" min="-10000" max="10000" value="50">%</div>
+        <div class="settings-row"><label for="defaultMediaPosXPx">初期X位置（px）</label><input id="defaultMediaPosXPx" type="number" min="-100000" max="100000" value="960">px</div>
+        <div class="settings-row"><label for="defaultMediaPosYPx">初期Y位置（px）</label><input id="defaultMediaPosYPx" type="number" min="-100000" max="100000" value="540">px</div>
+        <div class="settings-subheading">音声</div>
+        <div class="settings-row"><label for="defaultAudioVolume">音量</label><input id="defaultAudioVolume" type="number" min="0" max="500" value="100">%</div>
+        <div class="settings-row"><label for="defaultAudioFadeIn">フェードイン</label><input id="defaultAudioFadeIn" type="number" min="0" max="600" step="0.1" value="0">秒</div>
+        <div class="settings-row"><label for="defaultAudioFadeOut">フェードアウト</label><input id="defaultAudioFadeOut" type="number" min="0" max="600" step="0.1" value="0">秒</div>
+        <div class="settings-subheading">テキスト</div>
+        <div class="settings-row"><label for="defaultTextFont">フォント</label><select id="defaultTextFont"><option value="sans-serif">標準ゴシック</option><option value="serif">標準明朝</option><option value="'Noto Sans JP', 'Noto Sans CJK JP', sans-serif">Noto Sans JP</option><option value="'Noto Serif JP', 'Noto Serif CJK JP', serif">Noto Serif JP</option><option value="'Noto Sans Mono JP', monospace">Noto Sans Mono JP</option></select></div>
+        <div class="settings-row"><label for="defaultTextSize">文字サイズ</label><input id="defaultTextSize" type="number" min="1" max="1000" value="60">px</div>
+        <div class="settings-row"><label for="defaultTextWeight">文字の太さ</label><select id="defaultTextWeight"><option value="400">標準 (400)</option><option value="500">中太 (500)</option><option value="600">太め (600)</option><option value="700">太字 (700)</option><option value="800">極太 (800)</option><option value="900">最大 (900)</option></select></div>
+        <div class="settings-row"><label for="defaultTextColor">文字色</label><input id="defaultTextColor" type="color" value="#ffffff"></div>
+        <div class="settings-row"><label for="defaultTextStrokeColor">文字の縁取り色</label><input id="defaultTextStrokeColor" type="color" value="#000000"></div>
+        <div class="settings-row"><label for="defaultTextStrokeSize">文字の縁取り太さ</label><input id="defaultTextStrokeSize" type="number" min="0" max="100" value="8">px</div>
+        <div class="settings-row"><label for="defaultTextPositionX">初期X位置</label><input id="defaultTextPositionX" type="number" min="-10000" max="10000" value="50">%</div>
+        <div class="settings-row"><label for="defaultTextPositionY">初期Y位置</label><input id="defaultTextPositionY" type="number" min="-10000" max="10000" value="85">%</div>
+        <div class="settings-row"><label for="defaultTextPositionXPx">初期X位置（px）</label><input id="defaultTextPositionXPx" type="number" min="-100000" max="100000" value="960">px</div>
+        <div class="settings-row"><label for="defaultTextPositionYPx">初期Y位置（px）</label><input id="defaultTextPositionYPx" type="number" min="-100000" max="100000" value="918">px</div>
+        <div class="settings-row"><label for="defaultTextPattern">文字の柄</label><select id="defaultTextPattern"><option value="solid">単色</option><option value="diagonal">斜線</option><option value="ichimatsu">市松模様</option><option value="seigaiha">青海波</option><option value="shippo">七宝</option><option value="kikkou">亀甲</option><option value="uroko">鱗</option><option value="sayagata">紗綾形</option><option value="yagasuri">矢絣</option><option value="asanoha">麻の葉</option></select></div>
+        <div class="settings-row"><label for="defaultTextPatternBg">文字柄の背景色</label><input id="defaultTextPatternBg" type="color" value="#172554"></div>
+        <div class="settings-row"><label for="defaultTextPatternSize">文字柄の大きさ</label><input id="defaultTextPatternSize" type="number" min="8" max="512" value="64">px</div>
+        <div class="settings-subheading">図形</div>
+        <div class="settings-row"><label for="defaultShapeType">図形の種類</label><select id="defaultShapeType"><option value="rect">四角形</option><option value="ellipse">楕円</option><option value="triangle">三角形</option><option value="polygon">正多角形</option><option value="star">星型</option><option value="line">直線</option></select></div>
+        <div class="settings-row"><label for="defaultShapeColor">塗り色</label><input id="defaultShapeColor" type="color" value="#38bdf8"></div>
+        <div class="settings-row"><label for="defaultShapeStrokeColor">縁取り色</label><input id="defaultShapeStrokeColor" type="color" value="#ffffff"></div>
+        <div class="settings-row"><label for="defaultShapeStrokeSize">縁取り太さ</label><input id="defaultShapeStrokeSize" type="number" min="0" max="100" value="4">px</div>
+        <div class="settings-row"><label for="defaultShapePattern">図形の柄</label><select id="defaultShapePattern"><option value="solid">単色</option><option value="diagonal">斜線</option><option value="ichimatsu">市松模様</option><option value="seigaiha">青海波</option><option value="shippo">七宝</option><option value="kikkou">亀甲</option><option value="uroko">鱗</option><option value="sayagata">紗綾形</option><option value="yagasuri">矢絣</option><option value="asanoha">麻の葉</option></select></div>
+        <div class="settings-row"><label for="defaultShapePatternBg">図形柄の背景色</label><input id="defaultShapePatternBg" type="color" value="#0f172a"></div>
+        <div class="settings-row"><label for="defaultShapePatternSize">図形柄の大きさ</label><input id="defaultShapePatternSize" type="number" min="8" max="512" value="64">px</div>
+        <div class="settings-row"><label for="defaultShapeWidthPx">図形の初期幅</label><input id="defaultShapeWidthPx" type="number" min="1" max="20000" value="384">px</div>
+        <div class="settings-row"><label for="defaultShapeHeightPx">図形の初期高さ</label><input id="defaultShapeHeightPx" type="number" min="1" max="20000" value="216">px</div>
+        <div class="settings-row"><label for="defaultShapePosXPx">図形の初期X位置</label><input id="defaultShapePosXPx" type="number" min="-100000" max="100000" value="960">px</div>
+        <div class="settings-row"><label for="defaultShapePosYPx">図形の初期Y位置</label><input id="defaultShapePosYPx" type="number" min="-100000" max="100000" value="540">px</div>
+        <div class="settings-row"><label for="defaultShapeTriangleAngle">三角形の頂点角度</label><input id="defaultShapeTriangleAngle" type="number" min="10" max="150" value="60">°</div>
+        <div class="settings-row"><label for="defaultShapePolygonSides">正多角形の辺数</label><input id="defaultShapePolygonSides" type="number" min="3" max="16" value="6">辺</div>
+        <div class="settings-subheading">範囲エフェクト</div>
+        <div class="settings-row"><label for="defaultEffectType">エフェクト種類</label><select id="defaultEffectType"><option value="mosaic">モザイク</option><option value="blur">ぼかし</option><option value="zoom">ズーム</option></select></div>
+        <div class="settings-row"><label for="defaultEffectShape">範囲形状</label><select id="defaultEffectShape"><option value="rect">四角形</option><option value="ellipse">楕円</option></select></div>
+        <div class="settings-row"><label for="defaultEffectStrength">強さ</label><input id="defaultEffectStrength" type="number" min="1" max="100" value="20"></div>
+        <p class="settings-note">ここで変更した値は、以後新しく追加するアイテムに適用されます。既存アイテムの設定は変更しません。</p>
+      </section>
+      <section class="settings-section" id="shortcutSettingsSection">
+        <div class="settings-section-heading"><strong>キーボードショートカット</strong><button type="button" class="settings-reset-btn" id="resetShortcutSettingsBtn">この項目を初期化</button></div>
+        <p class="settings-note">各欄をクリックしてから割り当てたいキーを押してください。Ctrl / ⌘ を押しながら使うショートカットです。</p>
+        <div class="settings-row"><label for="shortcutUndoInput">元に戻す</label><input class="shortcut-capture" id="shortcutUndoInput" readonly value="Ctrl + Z"><button type="button" class="shortcut-disable-btn" data-action="undo">設定しない</button></div>
+        <div class="settings-row"><label for="shortcutRedoInput">やり直す</label><input class="shortcut-capture" id="shortcutRedoInput" readonly value="Ctrl + Y"><button type="button" class="shortcut-disable-btn" data-action="redo">設定しない</button></div>
+        <div class="settings-row"><label for="shortcutSplitInput">分割</label><input class="shortcut-capture" id="shortcutSplitInput" readonly value="Ctrl + B"><button type="button" class="shortcut-disable-btn" data-action="split">設定しない</button></div>
+        <div class="settings-row"><label for="shortcutSelectAllInput">すべて選択</label><input class="shortcut-capture" id="shortcutSelectAllInput" readonly value="Ctrl + A"><button type="button" class="shortcut-disable-btn" data-action="selectAll">設定しない</button></div>
+        <div class="settings-row"><label for="shortcutArrangeHorizontalInput">選択アイテムを1トラックに横一列整列</label><input class="shortcut-capture" id="shortcutArrangeHorizontalInput" readonly value="Ctrl + Shift + H"><button type="button" class="shortcut-disable-btn" data-action="arrangeHorizontal">設定しない</button></div>
+        <div class="settings-row"><label for="shortcutArrangeVerticalInput">選択アイテムを同じ開始位置で縦一列整列</label><input class="shortcut-capture" id="shortcutArrangeVerticalInput" readonly value="Ctrl + Shift + V"><button type="button" class="shortcut-disable-btn" data-action="arrangeVertical">設定しない</button></div>
+      </section>
+      <div class="settings-modal-footer"><button type="button" id="resetAllSettingsBtn">すべて初期化</button><button type="button" class="primary" id="closeSettingsFooterBtn">閉じる</button></div>
+    </div>
+  </div>
+
+  <div class="modal" id="exportModal">
+    <div class="modal-content" style="text-align: center;">
+      <h3 style="font-size:1rem; margin-bottom:8px;">🎬 動画を書き出し中...</h3>
+      <p style="font-size: 0.75rem; color: #aaa;" id="exportStatus">フレームレンダリング中</p>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="exportProgress"></div>
+      </div>
+      <div id="exportPercent" style="font-size:0.85rem; font-weight:bold; color:var(--accent-hover);">0%</div>
+      <p style="font-size:0.7rem; color:#777; margin-top:10px;">※完了までブラウザを閉じずにお待ちください</p>
+      <button type="button" id="exportCancelBtn" class="danger" style="margin-top:12px;">書き出しをキャンセル</button>
+    </div>
+  </div>
+
+  <div class="modal" id="helpModal">
+    <div class="modal-content" style="width: 650px; max-width:94vw; max-height: 84vh; overflow-y: auto; font-size: 0.8rem; line-height: 1.65;">
+      <h3 style="font-size:1.1rem; margin-bottom:12px; text-align:center; color:var(--accent-hover); border-bottom:1px solid var(--border); padding-bottom:6px;">📖 操作方法・ヘルプ</h3>
+
+      <section style="margin-bottom:14px;">
+        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【素材の追加・配置】</h4>
+        <ul style="padding-left:20px;list-style:disc;">
+          <li>左側の素材ライブラリへファイルをドラッグ＆ドロップするか、追加ボタンから画像・動画・GIF・音声などを読み込みます。</li>
+          <li>素材を選択して「＋配置」を押すとタイムラインへ追加できます。テキスト・図形などは各追加ボタンから作成します。</li>
+          <li>プロジェクトの保存・読み込み、動画書き出しは「ファイル」メニューから行います。</li>
+        </ul>
+      </section>
+
+      <section style="margin-bottom:14px;">
+        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【タイムラインの基本操作】</h4>
+        <ul style="padding-left:20px;list-style:disc;">
+          <li>アイテムをクリックすると選択され、右側の「アイテム設定」に設定内容が表示されます。</li>
+          <li>アイテムをドラッグすると開始位置やトラックを移動できます。端のハンドルをドラッグすると長さを調整できます。</li>
+          <li>クリップの左端をドラッグすると、開始位置と長さを調整できます。動画・音声では素材内の使用範囲にも関係します。</li>
+          <li>スナップが有効な場合、移動・伸縮時に他のアイテムの始点や終点へ吸着します。</li>
+          <li>タイムラインの空白部分をドラッグすると範囲選択できます。選択解除ボタン、または空白部分のクリックで選択を解除できます。</li>
+          <li>再生中に再生位置をドラッグすると一時停止して移動できます。時間目盛りをクリックして再生位置を移動することもできます。</li>
+          <li>同じトラック内でアイテムが重ならないよう、移動・配置時に重なりが調整される場合があります。</li>
+        </ul>
+      </section>
+
+      <section style="margin-bottom:14px;">
+        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【複数選択・一括設定】</h4>
+        <ul style="padding-left:20px;list-style:disc;">
+          <li>タイムラインの範囲選択や「すべて選択」で複数アイテムを選択できます。</li>
+          <li>複数選択中は、右側に共通設定が表示されます。異なる種類のアイテムが混在していても、X・Y位置、拡大率、回転、不透明度など対応する共通項目を一括変更できます。</li>
+          <li>音声のみのアイテムには、画面上の位置・拡大率などの視覚設定は適用されません。アイテム固有の設定や、開始位置・長さ・素材内開始位置・再生速度は個別設定です。</li>
+          <li>一括変更の前に戻す場合は「元に戻す」を使用します。</li>
+        </ul>
+      </section>
+
+      <section style="margin-bottom:14px;">
+        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【プレビュー・アイテム設定】</h4>
+        <ul style="padding-left:20px;list-style:disc;">
+          <li>動画・画像・テキスト・図形などの位置、拡大率、回転、不透明度は右側の設定欄から調整できます。</li>
+          <li>テキストは内容、フォント、太さ、色、縁取り、背景、横方向・縦方向の揃えを設定できます。</li>
+          <li>同梱フォントとしてNoto Sans JP（ゴシック）、Noto Serif JP（明朝）、Noto Sans Mono JP（等幅）を収録しています。インストール不要でオフライン利用できます。</li>
+          <li>編集タブの「設定」→「ユーザーフォント」から、TTF／OTF／WOFF／WOFF2ファイルまたはフォントフォルダを追加できます。登録したフォントはブラウザ内に保存され、次回起動時も利用できます。</li>
+          <li>映像エフェクトは動画・画像だけでなくテキストにも適用できます。縁取りエフェクトは、動画・画像では透明部分との境界（クロマキー適用後を含む）、テキストでは文字の輪郭に適用されます。テキスト本来の縁取り設定とは独立しています。</li>
+          <li>編集タブの「設定」→「アイテムのデフォルト設定」では、新しく追加する動画・画像・音声・テキスト・図形の初期値を変更できます。既存アイテムには影響しません。</li>
+          <li>図形は種類、塗りつぶし、縁取り、透明な縁取りなどを設定できます。</li>
+          <li>プレビューの位置合わせ補助は「編集」メニュー内の設定から有効・無効を切り替えられます。</li>
+        </ul>
+      </section>
+
+      <section style="margin-bottom:14px;">
+        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【映像・音声エフェクト】</h4>
+        <ul style="padding-left:20px;list-style:disc;">
+          <li>映像アイテムでは、映像エフェクト欄から明るさ・コントラスト・彩度などを追加できます。クロマキーも設定できます。</li>
+          <li>音声・動画アイテムでは、音声エフェクト欄からイコライザー、左右バランス、リバーブなどを追加できます。</li>
+          <li>エフェクトカードは個別にON/OFF、折りたたみ・展開、複製、削除、初期化、並べ替えができます。折りたたみやOFFでは設定値は保持されます。</li>
+          <li>音量・フェードなどの基本設定は通常の設定欄にもあります。</li>
+        </ul>
+      </section>
+
+      <section style="margin-bottom:14px;">
+        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【キーボードショートカット】</h4>
+        <ul style="padding-left:20px;list-style:disc;">
+          <li><b>Space：</b>再生・一時停止</li>
+          <li><b>Ctrl / ⌘ + Z：</b>元に戻す　／　<b>Ctrl / ⌘ + Y：</b>やり直す</li>
+          <li><b>Ctrl / ⌘ + B：</b>選択アイテムを分割</li>
+          <li><b>Ctrl / ⌘ + A：</b>すべてのアイテムを選択</li>
+          <li><b>Ctrl / ⌘ + C・V：</b>選択アイテムをコピー・貼り付け</li>
+          <li><b>Delete / Backspace：</b>選択アイテムを削除</li>
+          <li><b>Ctrl / ⌘ + Shift + H：</b>選択アイテムを1トラックに横一列整列</li>
+          <li><b>Ctrl / ⌘ + Shift + V：</b>選択アイテムを同じ開始位置で縦一列整列</li>
+          <li>ショートカットは「編集」メニューの設定画面で変更・無効化できます。入力欄を選択して割り当てたいキーを押してください。</li>
+        </ul>
+      </section>
+
+      <section style="margin-bottom:14px;">
+        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【整列機能について】</h4>
+        <ul style="padding-left:20px;list-style:disc;">
+          <li><b>横一列整列：</b>選択アイテムを開始時刻順に、選択中の最上段トラックへ順番に並べます。未選択アイテムとの重なりは避けます。</li>
+          <li><b>縦一列整列：</b>選択アイテムの開始位置を揃え、別々のトラックへ1つずつ配置します。必要な場合はトラックを自動追加します。</li>
+        </ul>
+      </section>
+
+      <div style="text-align:center;margin-top:16px;">
+        <button id="closeHelpBtn" class="primary" style="padding:6px 20px;">閉じる</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal" id="assetListModal">
+    <div class="modal-content asset-library-modal">
+      <div class="asset-library-heading">
+        <div>
+          <h3>📂 素材ライブラリ管理</h3>
+          <p>IndexedDBに保存されている素材を、プロジェクトをまたいで管理できます。</p>
+        </div>
+        <button id="closeAssetModalBtn" title="閉じる">✕</button>
+      </div>
+      <div class="asset-library-toolbar">
+        <span id="assetLibraryCount">素材を読み込み中...</span>
+        <div class="asset-library-actions">
+          <button id="assetLibrarySelectAllBtn">すべて選択</button>
+          <button id="assetLibraryClearSelectionBtn">選択解除</button>
+          <button id="assetLibraryPlaceBtn" class="primary" disabled>＋ 選択素材を配置</button>
+          <button id="assetLibraryDeleteBtn" class="danger" disabled>🗑 選択素材を削除</button>
+        </div>
+      </div>
+      <div id="modalAssetList" class="asset-library-grid"></div>
+      <p class="asset-library-footnote">削除されるのはアプリ内のIndexedDBデータです。元のファイルは削除されません。現在のプロジェクトで使用中の素材を削除すると、再リンクが必要になります。</p>
+    </div>
+  </div>
+  <div class="modal" id="missingAssetsModal" aria-hidden="true">
+    <div class="modal-content missing-assets-modal">
+      <div class="missing-assets-heading">
+        <div><h3>🧩 復元待ちのファイル一覧</h3><p>現在のプロジェクトで参照されていますが、素材データが見つからないファイルです。</p></div>
+        <button type="button" id="closeMissingAssetsBtn" title="閉じる">✕</button>
+      </div>
+      <div class="missing-assets-toolbar"><span id="missingAssetsCount">復元待ちはありません</span><button type="button" id="reuploadMissingAssetsBtn" class="primary">📂 素材を再アップロード</button></div>
+      <div id="missingAssetsList" class="missing-assets-list"></div>
+      <p class="missing-assets-footnote">一覧にあるファイルと同じ名前のファイルを再アップロードすると、自動的に元の素材IDへ再リンクされます。ファイル名を変更せずに選択してください。カスタムフォントの復元は「編集 ＞ 設定 ＞ ユーザーフォント」から行えます。</p>
+    </div>
+  </div>
+
+  <script src="script/state.js"></script>
+  <script src="script/db.js"></script>
+  <script src="script/utils.js"></script>
+  <script src="script/history.js"></script>
+  <script src="script/main.js"></script>
+  <script src="script/ContextMenu.js"></script> 
+</body>
+</html>
