@@ -10,7 +10,7 @@
 
   <div class="menu-bar">
     <div class="dropdown">
-      <span class="menu-btn">ファイル(F)</span>
+      <button type="button" class="menu-btn">ファイル(F)</button>
       <div class="dropdown-content">
         <div class="dropdown-item" id="menuSaveProj">💾 プロジェクトを保存</div>
         <div class="dropdown-item" id="menuLoadProj">📂 プロジェクトを開く</div>
@@ -22,7 +22,7 @@
       </div>
     </div>
     <div class="dropdown">
-      <span class="menu-btn">編集(E)</span>
+      <button type="button" class="menu-btn">編集(E)</button>
       <div class="dropdown-content">
         <div class="dropdown-item" id="menuUndo">↩ 戻る (Ctrl+Z)</div>
         <div class="dropdown-item" id="menuRedo">↪ やり直し (Ctrl+Y)</div>
@@ -31,13 +31,13 @@
       </div>
     </div>
     <div class="dropdown">
-      <span class="menu-btn">表示(V)</span>
+      <button type="button" class="menu-btn">表示(V)</button>
       <div class="dropdown-content">
         <div class="dropdown-item" id="menuShowMissingAssets">🧩 復元待ちのファイル一覧...</div>
       </div>
     </div>
     <div class="dropdown">
-      <span class="menu-btn">ヘルプ(H)</span>
+      <button type="button" class="menu-btn">ヘルプ(H)</button>
       <div class="dropdown-content">
         <div class="dropdown-item" id="menuHelp">❓ 操作方法・ヘルプ</div>
       </div>
@@ -56,6 +56,11 @@
       <select id="exportFpsSelect" title="書き出しフレームレート">
         <option value="30" selected>30 fps</option><option value="60">60 fps</option><option value="24">24 fps</option><option value="25">25 fps</option><option value="50">50 fps</option>
       </select>
+    </div>
+    <div class="device-mode-controls">
+      <button type="button" id="deviceModeToggle" aria-pressed="false">📱 スマホ表示</button>
+      <button type="button" id="fullscreenToggle" title="全画面表示">⛶ 全画面</button>
+      <span id="deviceModeStatus" role="status" aria-live="polite"></span>
     </div>
   </header>
 
@@ -574,6 +579,13 @@
       </div>
     </div>
   </div>
+
+  <nav class="mobile-navigation" id="mobileNavigation" aria-label="スマートフォン表示" role="tablist">
+    <button type="button" class="mobile-navigation-button" data-mobile-view="preview" role="tab" aria-selected="true">▶<span>プレビュー</span></button>
+    <button type="button" class="mobile-navigation-button" data-mobile-view="timeline" role="tab" aria-selected="false">▤<span>タイムライン</span></button>
+    <button type="button" class="mobile-navigation-button" data-mobile-view="assets" role="tab" aria-selected="false">📁<span>素材</span></button>
+    <button type="button" class="mobile-navigation-button" data-mobile-view="properties" role="tab" aria-selected="false">⚙<span>設定</span></button>
+  </nav>
 
   <div class="modal" id="settingsModal" aria-hidden="true">
     <div class="modal-content settings-modal-content" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
