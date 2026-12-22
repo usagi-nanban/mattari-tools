@@ -586,8 +586,7 @@
   </div>
 
   <nav class="mobile-navigation" id="mobileNavigation" aria-label="スマートフォン表示" role="tablist">
-    <button type="button" class="mobile-navigation-button" data-mobile-view="preview" role="tab" aria-selected="true">▶<span>プレビュー</span></button>
-    <button type="button" class="mobile-navigation-button" data-mobile-view="timeline" role="tab" aria-selected="false">▤<span>タイムライン</span></button>
+    <button type="button" class="mobile-navigation-button" data-mobile-view="timeline" role="tab" aria-selected="true">▤<span>タイムライン</span></button>
     <button type="button" class="mobile-navigation-button" data-mobile-view="assets" role="tab" aria-selected="false">📁<span>素材</span></button>
     <button type="button" class="mobile-navigation-button" data-mobile-view="properties" role="tab" aria-selected="false">⚙<span>設定</span></button>
   </nav>
@@ -736,83 +735,47 @@
   <div class="modal" id="helpModal">
     <div class="modal-content" style="width: 650px; max-width:94vw; max-height: 84vh; overflow-y: auto; font-size: 0.8rem; line-height: 1.65;">
       <h3 style="font-size:1.1rem; margin-bottom:12px; text-align:center; color:var(--accent-hover); border-bottom:1px solid var(--border); padding-bottom:6px;">📖 操作方法・ヘルプ</h3>
-
       <section style="margin-bottom:14px;">
-        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【素材の追加・配置】</h4>
+        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【スマホ表示】</h4>
         <ul style="padding-left:20px;list-style:disc;">
-          <li>左側の素材ライブラリへファイルをドラッグ＆ドロップするか、追加ボタンから画像・動画・GIF・音声などを読み込みます。</li>
-          <li>素材を選択して「＋配置」を押すとタイムラインへ追加できます。テキスト・図形などは各追加ボタンから作成します。</li>
-          <li>プロジェクトの保存・読み込み、動画書き出しは「ファイル」メニューから行います。</li>
+          <li>画面上部の「スマホ表示」ボタンでスマホ版に切り替えます。プレビューは上・左・右のいずれかに常時表示されます。</li>
+          <li>下部の「タイムライン」「素材」「設定」ボタンで、プレビュー以外の編集領域を切り替えます。</li>
+          <li>プレビュー位置と比率、各ボタンの高さ・文字サイズ、下部ナビゲーションの高さは「編集 ＞ 設定 ＞ スマホ表示」で調整できます。</li>
+          <li>プレビューは現在のプロジェクト比率を保ったまま、表示領域に収まる大きさへ自動調整されます。</li>
+          <li>タップ操作ではアイテムを選択し、ドラッグで移動、角や端をドラッグしてサイズ・長さを調整します。</li>
         </ul>
       </section>
-
       <section style="margin-bottom:14px;">
-        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【タイムラインの基本操作】</h4>
+        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【素材の追加】</h4>
         <ul style="padding-left:20px;list-style:disc;">
-          <li>アイテムをクリックすると選択され、右側の「アイテム設定」に設定内容が表示されます。</li>
-          <li>アイテムをドラッグすると開始位置やトラックを移動できます。端のハンドルをドラッグすると長さを調整できます。</li>
-          <li>クリップの左端をドラッグすると、開始位置と長さを調整できます。動画・音声では素材内の使用範囲にも関係します。</li>
-          <li>スナップが有効な場合、移動・伸縮時に他のアイテムの始点や終点へ吸着します。</li>
-          <li>タイムラインの空白部分をドラッグすると範囲選択できます。選択解除ボタン、または空白部分のクリックで選択を解除できます。</li>
-          <li>再生中に再生位置をドラッグすると一時停止して移動できます。時間目盛りをクリックして再生位置を移動することもできます。</li>
-          <li>同じトラック内でアイテムが重ならないよう、移動・配置時に重なりが調整される場合があります。</li>
+          <li>素材タブのアップロード欄から画像・動画・GIF・音声を選択します。</li>
+          <li>素材ライブラリのアイテムで「＋配置」を使うとタイムラインへ追加できます。</li>
+          <li>字幕、図形、エフェクト範囲はタイムライン上部の追加ボタンから作成できます。</li>
         </ul>
       </section>
-
       <section style="margin-bottom:14px;">
-        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【複数選択・一括設定】</h4>
+        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【タイムライン】</h4>
         <ul style="padding-left:20px;list-style:disc;">
-          <li>タイムラインの範囲選択や「すべて選択」で複数アイテムを選択できます。</li>
-          <li>複数選択中は、右側に共通設定が表示されます。異なる種類のアイテムが混在していても、X・Y位置、拡大率、回転、不透明度など対応する共通項目を一括変更できます。</li>
-          <li>音声のみのアイテムには、画面上の位置・拡大率などの視覚設定は適用されません。アイテム固有の設定や、開始位置・長さ・素材内開始位置・再生速度は個別設定です。</li>
-          <li>一括変更の前に戻す場合は「元に戻す」を使用します。</li>
+          <li>アイテムをタップして選択し、ドラッグして開始位置やトラックを移動します。左右端をドラッグすると長さを調整できます。</li>
+          <li>タイムライン上の再生位置や目盛りをタップすると再生位置を移動できます。</li>
+          <li>空白部分のドラッグは範囲選択、アイテムをタップは個別選択に使います。</li>
+          <li>スナップが有効な場合、移動・伸縮時に他アイテムの端へ吸着します。</li>
         </ul>
       </section>
-
       <section style="margin-bottom:14px;">
-        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【プレビュー・アイテム設定】</h4>
+        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【プレビュー操作】</h4>
         <ul style="padding-left:20px;list-style:disc;">
-          <li>動画・画像・テキスト・図形などの位置、拡大率、回転、不透明度は右側の設定欄から調整できます。</li>
-          <li>テキストは内容、フォント、太さ、色、縁取り、背景、横方向・縦方向の揃えを設定できます。</li>
-          <li>同梱フォントとしてNoto Sans JP（ゴシック）、Noto Serif JP（明朝）、Noto Sans Mono JP（等幅）を収録しています。インストール不要でオフライン利用できます。</li>
-          <li>編集タブの「設定」→「ユーザーフォント」から、TTF／OTF／WOFF／WOFF2ファイルまたはフォントフォルダを追加できます。登録したフォントはブラウザ内に保存され、次回起動時も利用できます。</li>
-          <li>映像エフェクトは動画・画像だけでなくテキストにも適用できます。縁取りエフェクトは、動画・画像では透明部分との境界（クロマキー適用後を含む）、テキストでは文字の輪郭に適用されます。テキスト本来の縁取り設定とは独立しています。</li>
-          <li>編集タブの「設定」→「アイテムのデフォルト設定」では、新しく追加する動画・画像・音声・テキスト・図形の初期値を変更できます。既存アイテムには影響しません。</li>
-          <li>図形は種類、塗りつぶし、縁取り、透明な縁取りなどを設定できます。</li>
-          <li>プレビューの位置合わせ補助は「編集」メニュー内の設定から有効・無効を切り替えられます。</li>
+          <li>プレビュー上でアイテムをタップすると選択できます。</li>
+          <li>選択アイテムをドラッグすると位置を移動できます。角付近をドラッグするとサイズを調整できます。</li>
+          <li>位置、拡大率、回転、不透明度などの詳細は「設定」タブで調整できます。</li>
+          <li>画面比率は「編集 ＞ 設定 ＞ プレビュー・プロジェクト」で変更できます。スマホ表示でも現在の設定比率を維持します。</li>
         </ul>
       </section>
-
       <section style="margin-bottom:14px;">
-        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【映像・音声エフェクト】</h4>
+        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【保存・書き出し】</h4>
         <ul style="padding-left:20px;list-style:disc;">
-          <li>映像アイテムでは、映像エフェクト欄から明るさ・コントラスト・彩度などを追加できます。クロマキーも設定できます。</li>
-          <li>音声・動画アイテムでは、音声エフェクト欄からイコライザー、左右バランス、リバーブなどを追加できます。</li>
-          <li>エフェクトカードは個別にON/OFF、折りたたみ・展開、複製、削除、初期化、並べ替えができます。折りたたみやOFFでは設定値は保持されます。</li>
-          <li>音量・フェードなどの基本設定は通常の設定欄にもあります。</li>
-        </ul>
-      </section>
-
-      <section style="margin-bottom:14px;">
-        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【キーボードショートカット】</h4>
-        <ul style="padding-left:20px;list-style:disc;">
-          <li><b>Space：</b>再生・一時停止</li>
-          <li><b>Ctrl / ⌘ + Z：</b>元に戻す　／　<b>Ctrl / ⌘ + Y：</b>やり直す</li>
-          <li><b>Ctrl / ⌘ + B：</b>選択アイテムを分割</li>
-          <li><b>Ctrl / ⌘ + A：</b>すべてのアイテムを選択</li>
-          <li><b>Ctrl / ⌘ + C・V：</b>選択アイテムをコピー・貼り付け</li>
-          <li><b>Delete / Backspace：</b>選択アイテムを削除</li>
-          <li><b>Ctrl / ⌘ + Shift + H：</b>選択アイテムを1トラックに横一列整列</li>
-          <li><b>Ctrl / ⌘ + Shift + V：</b>選択アイテムを同じ開始位置で縦一列整列</li>
-          <li>ショートカットは「編集」メニューの設定画面で変更・無効化できます。入力欄を選択して割り当てたいキーを押してください。</li>
-        </ul>
-      </section>
-
-      <section style="margin-bottom:14px;">
-        <h4 style="color:#38bdf8;margin-bottom:4px;font-size:0.9rem;">【整列機能について】</h4>
-        <ul style="padding-left:20px;list-style:disc;">
-          <li><b>横一列整列：</b>選択アイテムを開始時刻順に、選択中の最上段トラックへ順番に並べます。未選択アイテムとの重なりは避けます。</li>
-          <li><b>縦一列整列：</b>選択アイテムの開始位置を揃え、別々のトラックへ1つずつ配置します。必要な場合はトラックを自動追加します。</li>
+          <li>「ファイル」メニューからプロジェクトの保存・読み込み、動画の書き出し、サムネイル保存ができます。</li>
+          <li>書き出し中はブラウザを閉じずに完了までお待ちください。</li>
         </ul>
       </section>
 

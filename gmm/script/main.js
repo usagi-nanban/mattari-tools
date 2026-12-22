@@ -540,12 +540,36 @@ function ensureBundledFontsReady() {
   return Promise.all([...bundledPromises, ...customPromises]).then(results => { if (results.some(Boolean)) renderCanvas(); return results.every(Boolean); });
 }
 
+function fitMobilePreviewCanvas() {
+  if (!document.body.classList.contains('mobile-mode')) {
+    canvas.style.removeProperty('width');
+    canvas.style.removeProperty('height');
+    canvas.style.removeProperty('aspect-ratio');
+    return;
+  }
+  const container = canvas.closest('.canvas-container');
+  if (!container) return;
+  const rect = container.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const projectRatio = canvas.width / Math.max(1, canvas.height);
+  let width = rect.width;
+  let height = width / projectRatio;
+  if (height > rect.height) {
+    height = rect.height;
+    width = height * projectRatio;
+  }
+  canvas.style.width = `${Math.max(1, Math.floor(width))}px`;
+  canvas.style.height = `${Math.max(1, Math.floor(height))}px`;
+  canvas.style.aspectRatio = `${canvas.width} / ${canvas.height}`;
+  canvas.style.transform = 'none';
+}
+
 function setupDeviceModeControls() {
   const modeToggle = document.getElementById('deviceModeToggle');
   const fullscreenToggle = document.getElementById('fullscreenToggle');
   const status = document.getElementById('deviceModeStatus');
   const viewButtons = [...document.querySelectorAll('.mobile-navigation-button')];
-  const views = ['preview', 'timeline', 'assets', 'properties'];
+  const views = ['timeline', 'assets', 'properties'];
   const headerPositionSelect = document.getElementById('mobilePreviewPositionSelect');
   const settingPositionSelect = document.getElementById('mobilePreviewPositionSetting');
   const storageKey = 'gmmMobileUiSettings';
@@ -602,6 +626,7 @@ function setupDeviceModeControls() {
     document.body.classList.remove(...views.map(name => `mobile-view-${name}`));
     document.body.classList.add(`mobile-view-${view}`);
     viewButtons.forEach(button => button.setAttribute('aria-selected', String(button.dataset.mobileView === view)));
+    requestAnimationFrame(fitMobilePreviewCanvas);
   };
 
   modeToggle?.addEventListener('click', () => {
@@ -611,7 +636,13 @@ function setupDeviceModeControls() {
     modeToggle.title = isMobile ? 'PC表示に切り替え' : 'スマートフォン表示に切り替え';
     if (isMobile) {
       applyMobileUiSettings();
-      setView('preview');
+      setView('timeline');
+      requestAnimationFrame(fitMobilePreviewCanvas);
+    } else {
+      canvas.style.removeProperty('width');
+      canvas.style.removeProperty('height');
+      canvas.style.removeProperty('aspect-ratio');
+      canvas.style.removeProperty('transform');
     }
     status.textContent = '';
   });
@@ -645,6 +676,11 @@ function setupDeviceModeControls() {
   if (headerPositionSelect) headerPositionSelect.value = previewPosition;
   if (settingPositionSelect) settingPositionSelect.value = previewPosition;
   applyMobileUiSettings();
+  window.addEventListener('resize', () => requestAnimationFrame(fitMobilePreviewCanvas));
+  if (window.ResizeObserver) {
+    const previewContainer = canvas.closest('.canvas-container');
+    if (previewContainer) new ResizeObserver(() => requestAnimationFrame(fitMobilePreviewCanvas)).observe(previewContainer);
+  }
   document.querySelectorAll('.dropdown-item').forEach(item => item.addEventListener('click', () => {
     item.closest('.dropdown')?.querySelector('.menu-btn')?.blur();
   }));
@@ -4583,6 +4619,7 @@ function renderCanvas(isExporting = false) {
       }
     });
   }
+  if (document.body.classList.contains('mobile-mode')) requestAnimationFrame(fitMobilePreviewCanvas);
 }
 
 function clearPreviewAlignGuides() {
