@@ -59,6 +59,11 @@
     </div>
     <div class="device-mode-controls">
       <button type="button" id="deviceModeToggle" aria-pressed="false">📱 スマホ表示</button>
+      <select id="mobilePreviewPositionSelect" aria-label="スマホ時のプレビュー配置" title="スマホ時のプレビュー配置">
+        <option value="top">上</option>
+        <option value="left">左</option>
+        <option value="right">右</option>
+      </select>
       <button type="button" id="fullscreenToggle" title="全画面表示">⛶ 全画面</button>
       <span id="deviceModeStatus" role="status" aria-live="polite"></span>
     </div>
@@ -616,6 +621,35 @@
         <div class="settings-row">
           <label for="previewAlignSnapToggle">プレビュー位置合わせ補助</label>
           <label class="settings-inline-toggle"><input type="checkbox" id="previewAlignSnapToggle" checked> 吸着・ガイドを有効にする</label>
+        </div>
+        <div class="settings-subheading">スマホ表示</div>
+        <div class="settings-row">
+          <label for="mobilePreviewPositionSetting">プレビュー表示位置</label>
+          <select id="mobilePreviewPositionSetting">
+            <option value="top">上</option>
+            <option value="left">左</option>
+            <option value="right">右</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label for="mobilePreviewTopSize">上下表示時のプレビュー比率</label>
+          <input id="mobilePreviewTopSize" type="range" min="25" max="65" step="1" value="38"><span id="mobilePreviewTopSizeValue">38%</span>
+        </div>
+        <div class="settings-row">
+          <label for="mobilePreviewSideSize">左右表示時のプレビュー比率</label>
+          <input id="mobilePreviewSideSize" type="range" min="30" max="70" step="1" value="42"><span id="mobilePreviewSideSizeValue">42%</span>
+        </div>
+        <div class="settings-row">
+          <label for="mobileButtonHeight">ボタンの高さ</label>
+          <input id="mobileButtonHeight" type="range" min="44" max="64" step="1" value="44"><span id="mobileButtonHeightValue">44px</span>
+        </div>
+        <div class="settings-row">
+          <label for="mobileButtonFontSize">ボタン文字サイズ</label>
+          <input id="mobileButtonFontSize" type="range" min="12" max="18" step="1" value="16"><span id="mobileButtonFontSizeValue">16px</span>
+        </div>
+        <div class="settings-row">
+          <label for="mobileNavigationHeight">下部ナビゲーションの高さ</label>
+          <input id="mobileNavigationHeight" type="range" min="48" max="72" step="1" value="58"><span id="mobileNavigationHeightValue">58px</span>
         </div>
         <p class="settings-note">画面比・幅・高さはプロジェクトに適用されます。表示サイズは編集画面での見え方のみ変更します。素材ライブラリのプレビューは素材データを必要なカードだけ読み込むため、オンにするとメモリ使用量が増える場合があります。位置合わせ補助は、素材を画面中央や端に近づけたときに吸着します。</p>
       </section>
