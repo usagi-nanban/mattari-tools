@@ -546,6 +546,57 @@ function setupDeviceModeControls() {
   const status = document.getElementById('deviceModeStatus');
   const viewButtons = [...document.querySelectorAll('.mobile-navigation-button')];
   const views = ['preview', 'timeline', 'assets', 'properties'];
+  const headerPositionSelect = document.getElementById('mobilePreviewPositionSelect');
+  const settingPositionSelect = document.getElementById('mobilePreviewPositionSetting');
+  const storageKey = 'gmmMobileUiSettings';
+
+  const clamp = (value, min, max, fallback) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+  };
+  const loadMobileSettings = () => {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey) || '{}');
+    } catch (_) {
+      return {};
+    }
+  };
+  const saveMobileSettings = settings => {
+    try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch (error) { console.warn('スマホ表示設定を保存できませんでした:', error); }
+  };
+  const mobileSettings = loadMobileSettings();
+  let previewPosition = ['top', 'left', 'right'].includes(mobileSettings.previewPosition) ? mobileSettings.previewPosition : 'top';
+  let previewTopSize = clamp(mobileSettings.previewTopSize, 25, 65, 38);
+  let previewSideSize = clamp(mobileSettings.previewSideSize, 30, 70, 42);
+  let buttonHeight = clamp(mobileSettings.buttonHeight, 44, 64, 44);
+  let buttonFontSize = clamp(mobileSettings.buttonFontSize, 12, 18, 16);
+  let navigationHeight = clamp(mobileSettings.navigationHeight, 48, 72, 58);
+
+  const setPreviewPosition = position => {
+    previewPosition = ['top', 'left', 'right'].includes(position) ? position : 'top';
+    document.body.classList.remove('mobile-preview-top', 'mobile-preview-left', 'mobile-preview-right');
+    document.body.classList.add(`mobile-preview-${previewPosition}`);
+    if (headerPositionSelect) headerPositionSelect.value = previewPosition;
+    if (settingPositionSelect) settingPositionSelect.value = previewPosition;
+  };
+  const applyMobileUiSettings = () => {
+    document.body.style.setProperty('--mobile-preview-top', `${previewTopSize}%`);
+    document.body.style.setProperty('--mobile-preview-side', `${previewSideSize}%`);
+    document.body.style.setProperty('--mobile-button-height', `${buttonHeight}px`);
+    document.body.style.setProperty('--mobile-button-font-size', `${buttonFontSize}px`);
+    document.body.style.setProperty('--mobile-nav-height', `${navigationHeight}px`);
+    setPreviewPosition(previewPosition);
+  };
+  const persistMobileUiSettings = () => {
+    saveMobileSettings({
+      previewPosition,
+      previewTopSize,
+      previewSideSize,
+      buttonHeight,
+      buttonFontSize,
+      navigationHeight
+    });
+  };
 
   const setView = view => {
     document.body.classList.remove(...views.map(name => `mobile-view-${name}`));
@@ -558,11 +609,42 @@ function setupDeviceModeControls() {
     modeToggle.setAttribute('aria-pressed', String(isMobile));
     modeToggle.textContent = isMobile ? '🖥 PC表示' : '📱 スマホ表示';
     modeToggle.title = isMobile ? 'PC表示に切り替え' : 'スマートフォン表示に切り替え';
-    if (isMobile) setView('preview');
+    if (isMobile) {
+      applyMobileUiSettings();
+      setView('preview');
+    }
     status.textContent = '';
   });
 
   viewButtons.forEach(button => button.addEventListener('click', () => setView(button.dataset.mobileView)));
+  [headerPositionSelect, settingPositionSelect].forEach(select => select?.addEventListener('change', () => {
+    setPreviewPosition(select.value);
+    persistMobileUiSettings();
+  }));
+
+  const bindRangeSetting = (id, valueId, initial, apply) => {
+    const input = document.getElementById(id);
+    const output = document.getElementById(valueId);
+    if (!input) return;
+    input.value = String(initial);
+    const suffix = id.includes('Font') || id.includes('ButtonHeight') || id.includes('Navigation') ? 'px' : '%';
+    if (output) output.textContent = `${initial}${suffix}`;
+    input.addEventListener('input', () => {
+      const suffix = id.includes('Font') || id.includes('ButtonHeight') || id.includes('Navigation') ? 'px' : '%';
+      if (output) output.textContent = `${input.value}${suffix}`;
+      apply(Number(input.value));
+      persistMobileUiSettings();
+    });
+  };
+  bindRangeSetting('mobilePreviewTopSize', 'mobilePreviewTopSizeValue', previewTopSize, value => { previewTopSize = value; applyMobileUiSettings(); });
+  bindRangeSetting('mobilePreviewSideSize', 'mobilePreviewSideSizeValue', previewSideSize, value => { previewSideSize = value; applyMobileUiSettings(); });
+  bindRangeSetting('mobileButtonHeight', 'mobileButtonHeightValue', buttonHeight, value => { buttonHeight = value; applyMobileUiSettings(); });
+  bindRangeSetting('mobileButtonFontSize', 'mobileButtonFontSizeValue', mobileSettings.buttonFontSize ?? 16, value => { buttonFontSize = value; applyMobileUiSettings(); });
+  bindRangeSetting('mobileNavigationHeight', 'mobileNavigationHeightValue', navigationHeight, value => { navigationHeight = value; applyMobileUiSettings(); });
+
+  if (headerPositionSelect) headerPositionSelect.value = previewPosition;
+  if (settingPositionSelect) settingPositionSelect.value = previewPosition;
+  applyMobileUiSettings();
   document.querySelectorAll('.dropdown-item').forEach(item => item.addEventListener('click', () => {
     item.closest('.dropdown')?.querySelector('.menu-btn')?.blur();
   }));
@@ -1700,6 +1782,20 @@ function setupSettingsModal() {
     if (alignSnapToggle) alignSnapToggle.checked = true;
     assetLibraryPreviewEnabled = false;
     if (assetPreviewToggle) assetPreviewToggle.checked = false;
+    const mobileResetValues = {
+      mobilePreviewPositionSetting: 'top',
+      mobilePreviewTopSize: '38',
+      mobilePreviewSideSize: '42',
+      mobileButtonHeight: '44',
+      mobileButtonFontSize: '16',
+      mobileNavigationHeight: '58'
+    };
+    Object.entries(mobileResetValues).forEach(([id, value]) => {
+      const input = document.getElementById(id);
+      if (input) { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    });
+    const headerPosition = document.getElementById('mobilePreviewPositionSelect');
+    if (headerPosition) { headerPosition.value = 'top'; headerPosition.dispatchEvent(new Event('change', { bubbles: true })); }
     try { localStorage.setItem('movieEditorAssetLibraryPreview', 'false'); } catch (_) {}
     try { localStorage.setItem('movieEditorPreviewAlignSnap', 'true'); } catch (_) {}
   };
@@ -4533,6 +4629,7 @@ function setupCanvasInteraction() {
   }
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') e.preventDefault();
     const mouse = getCanvasMousePos(e);
     const activeClips = project.clips.filter(c => currentTime >= c.start && currentTime < c.start + c.duration);
     
@@ -4560,7 +4657,10 @@ function setupCanvasInteraction() {
 
         const w = bounds.width;
         const h = bounds.height;
-        const handleTol = 18;
+        const rect = canvas.getBoundingClientRect();
+        const handleTol = document.body.classList.contains('mobile-mode')
+          ? 36 * (canvas.width / Math.max(1, rect.width))
+          : 18;
 
         if (Math.abs(Math.abs(localX) - w / 2) < handleTol && Math.abs(Math.abs(localY) - h / 2) < handleTol) {
           detectedAction = 'resize';
@@ -5371,7 +5471,7 @@ function selectClip(id, isMulti = false, isToggle = false) {
 
 function updateTimelineClipGeometry(clipEl, clip) {
   if (!clipEl || !clip) return;
-  const widthPx = Math.max(0.5, Number(clip.duration) * pxPerSec);
+  const widthPx = Math.max(24, Number(clip.duration) * pxPerSec);
   clipEl.style.left = `${clip.start * pxPerSec}px`;
   clipEl.style.width = `${widthPx}px`;
 
@@ -5379,23 +5479,14 @@ function updateTimelineClipGeometry(clipEl, clip) {
   const rightHandle = clipEl.querySelector('.clip-handle-right');
   if (!leftHandle || !rightHandle) return;
 
-  // Stage33の内側ハンドル構成を維持。短くなるほど左右の幅だけを比例縮小し、
-  // アイテム外側へは一切張り出さない。通常サイズでは従来の6pxに戻す。
-  if (widthPx >= 24) {
-    leftHandle.style.width = '';
-    rightHandle.style.width = '';
-  } else {
-    const handleWidth = Math.max(0, Math.min(6, widthPx * 0.25));
-    leftHandle.style.width = `${handleWidth}px`;
-    rightHandle.style.width = `${handleWidth}px`;
-  }
-
-  clipEl.classList.toggle('micro-clip', widthPx < 24);
+  leftHandle.style.width = '';
+  rightHandle.style.width = '';
+  clipEl.classList.toggle('micro-clip', Number(clip.duration) * pxPerSec < 24);
 }
 
 function getSnappedResizeDelta(group, rawDelta, edgeType) {
   if (!isSnapEnabled || !Array.isArray(group) || !group.length) return rawDelta;
-  const threshold = 10 / Math.max(1, pxPerSec);
+  const threshold = (document.body.classList.contains('mobile-mode') ? 2 : 10) / Math.max(1, pxPerSec);
   const selectedIds = new Set(group.map(item => item.clip.id));
   const targets = [Math.max(0, currentTime)];
   project.clips.forEach(other => {
@@ -5477,7 +5568,7 @@ function renderTimelineClips() {
     clipEl.dataset.clipId = clip.id;
     clipEl.dataset.assetId = clip.assetId || '';
     clipEl.style.left = `${clip.start * pxPerSec}px`;
-    clipEl.style.width = `${Math.max(0.5, clip.duration * pxPerSec)}px`;
+    clipEl.style.width = `${Math.max(24, clip.duration * pxPerSec)}px`;
     clipEl.textContent = clip.type === 'text' ? (clip.text.split('\n')[0] || '') : clip.name;
     if (clip.type === 'audio') {
       const audioAsset = assets[clip.assetId];
