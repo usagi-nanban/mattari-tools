@@ -928,11 +928,9 @@ body.mobile-mode.mobile-preview-left .assets-panel,
 body.mobile-mode.mobile-preview-left .properties-panel { order:2; }
 body.mobile-mode.mobile-preview-right .assets-panel,
 body.mobile-mode.mobile-preview-right .properties-panel { order:1; }
-body.mobile-mode.mobile-view-preview #previewPanel,
-body.mobile-mode.mobile-view-timeline #previewPanel,
 body.mobile-mode.mobile-view-assets #assetsPanel,
 body.mobile-mode.mobile-view-properties #propertiesPanel { display:flex; }
-body.mobile-mode.mobile-view-preview .preview-panel { flex:1 1 100%; height:100%; width:100%; order:1; }
+body.mobile-mode .preview-panel { display:flex; }
 body.mobile-mode.mobile-view-assets #assetsPanel,
 body.mobile-mode.mobile-view-properties #propertiesPanel { flex:1 1 auto; }
 body.mobile-mode .resizer { display:none; }
