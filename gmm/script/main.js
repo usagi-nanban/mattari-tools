@@ -540,8 +540,60 @@ function ensureBundledFontsReady() {
   return Promise.all([...bundledPromises, ...customPromises]).then(results => { if (results.some(Boolean)) renderCanvas(); return results.every(Boolean); });
 }
 
+function setupDeviceModeControls() {
+  const modeToggle = document.getElementById('deviceModeToggle');
+  const fullscreenToggle = document.getElementById('fullscreenToggle');
+  const status = document.getElementById('deviceModeStatus');
+  const viewButtons = [...document.querySelectorAll('.mobile-navigation-button')];
+  const views = ['preview', 'timeline', 'assets', 'properties'];
+
+  const setView = view => {
+    document.body.classList.remove(...views.map(name => `mobile-view-${name}`));
+    document.body.classList.add(`mobile-view-${view}`);
+    viewButtons.forEach(button => button.setAttribute('aria-selected', String(button.dataset.mobileView === view)));
+  };
+
+  modeToggle?.addEventListener('click', () => {
+    const isMobile = document.body.classList.toggle('mobile-mode');
+    modeToggle.setAttribute('aria-pressed', String(isMobile));
+    modeToggle.textContent = isMobile ? '🖥 PC表示' : '📱 スマホ表示';
+    modeToggle.title = isMobile ? 'PC表示に切り替え' : 'スマートフォン表示に切り替え';
+    if (isMobile) setView('preview');
+    status.textContent = '';
+  });
+
+  viewButtons.forEach(button => button.addEventListener('click', () => setView(button.dataset.mobileView)));
+  document.querySelectorAll('.dropdown-item').forEach(item => item.addEventListener('click', () => {
+    item.closest('.dropdown')?.querySelector('.menu-btn')?.blur();
+  }));
+
+  const syncFullscreenButton = () => {
+    const isFullscreen = Boolean(document.fullscreenElement);
+    fullscreenToggle.textContent = isFullscreen ? '⤢ 全画面終了' : '⛶ 全画面';
+    fullscreenToggle.title = isFullscreen ? '全画面表示を終了' : 'ブラウザの全画面表示にする';
+  };
+  fullscreenToggle?.addEventListener('click', async () => {
+    status.textContent = '';
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      } else {
+        status.textContent = 'このブラウザは全画面表示に対応していません。';
+      }
+    } catch (error) {
+      status.textContent = '全画面表示を開始できませんでした。ブラウザの設定をご確認ください。';
+      console.warn('全画面表示を切り替えられませんでした:', error);
+    }
+    syncFullscreenButton();
+  });
+  document.addEventListener('fullscreenchange', syncFullscreenButton);
+}
+
 function init() {
   ensureBundledFontsReady();
+  setupDeviceModeControls();
   loadStoredCustomFonts().then(() => { const defaults = loadItemDefaults(); const select = document.getElementById('defaultTextFont'); if (select) select.value = defaults.textFont; });
   setupCustomFontImporter();
   setupItemDefaultSettings();
@@ -1441,7 +1493,7 @@ function setupPanelResizers() {
   function makeVerticalResizer(resizer, panel, isLeftPanel) {
     if (!resizer || !panel) return;
 
-    resizer.addEventListener('mousedown', (e) => {
+    resizer.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       resizer.classList.add('dragging');
       document.body.style.cursor = 'col-resize';
@@ -1461,12 +1513,14 @@ function setupPanelResizers() {
         resizer.classList.remove('dragging');
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
-        window.removeEventListener('mousemove', onMove);
-        window.removeEventListener('mouseup', onUp);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
       };
 
-      window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', onUp);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     });
   }
 
@@ -1474,7 +1528,7 @@ function setupPanelResizers() {
   makeVerticalResizer(resizerProps, propertiesPanel, false);
 
   if (resizerTimeline) {
-    resizerTimeline.addEventListener('mousedown', (e) => {
+    resizerTimeline.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       resizerTimeline.classList.add('dragging');
       document.body.style.cursor = 'row-resize';
@@ -1495,12 +1549,14 @@ function setupPanelResizers() {
         resizerTimeline.classList.remove('dragging');
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
-        window.removeEventListener('mousemove', onMove);
-        window.removeEventListener('mouseup', onUp);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
       };
 
-      window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', onUp);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     });
   }
 
@@ -1535,7 +1591,7 @@ function setupFileMenuEvents() {
     const input = document.getElementById('fileInput');
     if (input) { input.value = ''; input.click(); }
   });
-  document.getElementById('missingAssetsModal')?.addEventListener('mousedown', event => {
+  document.getElementById('missingAssetsModal')?.addEventListener('pointerdown', event => {
     if (event.target.id === 'missingAssetsModal') closeMissingAssetsModal();
   });
   document.getElementById('assetLibrarySelectAllBtn')?.addEventListener('click', async () => {
@@ -1571,7 +1627,7 @@ function setupSettingsModal() {
   document.getElementById('closeSettingsBtn')?.addEventListener('click', close);
   document.getElementById('closeSettingsFooterBtn')?.addEventListener('click', close);
   // ポップアップの中身を押した場合は閉じず、外側だけを押した場合に閉じる。
-  modal.addEventListener('mousedown', (e) => { if (e.target === modal) close(); });
+  modal.addEventListener('pointerdown', (e) => { if (e.target === modal) close(); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modal.style.display === 'flex') close();
   });
@@ -3285,8 +3341,9 @@ function installTimelineMarqueeSelection() {
     if (!marquee) return;
     marquee.remove(); marquee = null;
     document.body.style.userSelect = '';
-    window.removeEventListener('mousemove', onMove);
-    window.removeEventListener('mouseup', onUp);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onCancel);
     if (!didMove) {
       // 空白の単クリックは選択解除に加え、その位置へ再生ヘッドを移動。
       // ドラッグ操作は従来どおり範囲選択として扱う。
@@ -3319,7 +3376,15 @@ function installTimelineMarqueeSelection() {
     selectedClipIds = next;
     updateClipPropsUI(); updateTimelineSelectionClasses(); renderCanvas();
   };
-  tracksContent.addEventListener('mousedown', (e) => {
+  const onCancel = () => {
+    if (!marquee) return;
+    marquee.remove(); marquee = null;
+    document.body.style.userSelect = '';
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onCancel);
+  };
+  tracksContent.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('.timeline-clip') || e.target.closest('.playhead')) return;
     const p = pointAt(e.clientX, e.clientY);
     startX = p.x; startY = p.y; additive = e.ctrlKey || e.metaKey;
@@ -3328,8 +3393,10 @@ function installTimelineMarqueeSelection() {
     marquee.style.left = `${startX}px`; marquee.style.top = `${startY}px`;
     tracksContent.appendChild(marquee);
     document.body.style.userSelect = 'none';
-    window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
-    e.preventDefault();
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    if (e.pointerType !== 'touch') e.preventDefault();
   });
 }
 
@@ -3460,16 +3527,18 @@ function setupPlayheadDrag() {
 
     const onMouseUp = () => {
       isDraggingPlayhead = false;
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('pointermove', onMouseMove);
+      window.removeEventListener('pointerup', onMouseUp);
+      window.removeEventListener('pointercancel', onMouseUp);
     };
 
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('pointermove', onMouseMove);
+    window.addEventListener('pointerup', onMouseUp);
+    window.addEventListener('pointercancel', onMouseUp);
   };
 
-  rulerCanvas.addEventListener('mousedown', onMouseDown);
-  playheadHandle.addEventListener('mousedown', (e) => {
+  rulerCanvas.addEventListener('pointerdown', onMouseDown);
+  playheadHandle.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
     onMouseDown(e);
   });
@@ -4463,7 +4532,7 @@ function setupCanvasInteraction() {
     };
   }
 
-  canvas.addEventListener('mousedown', (e) => {
+  canvas.addEventListener('pointerdown', (e) => {
     const mouse = getCanvasMousePos(e);
     const activeClips = project.clips.filter(c => currentTime >= c.start && currentTime < c.start + c.duration);
     
@@ -4625,12 +4694,14 @@ function setupCanvasInteraction() {
         clearPreviewAlignGuides();
         updateClipPropsUI();
         renderCanvas();
-        window.removeEventListener('mousemove', onMouseMove);
-        window.removeEventListener('mouseup', onMouseUp);
+        window.removeEventListener('pointermove', onMouseMove);
+        window.removeEventListener('pointerup', onMouseUp);
+        window.removeEventListener('pointercancel', onMouseUp);
       };
 
-      window.addEventListener('mousemove', onMouseMove);
-      window.addEventListener('mouseup', onMouseUp);
+      window.addEventListener('pointermove', onMouseMove);
+      window.addEventListener('pointerup', onMouseUp);
+      window.addEventListener('pointercancel', onMouseUp);
     }
   });
 }
@@ -5446,7 +5517,7 @@ function renderTimelineClips() {
     let isDragging = false, startX = 0;
     let initialClipStates = [];
 
-    clipEl.addEventListener('mousedown', (e) => {
+    clipEl.addEventListener('pointerdown', (e) => {
       if (e.target.classList.contains('clip-handle-right') || e.target.classList.contains('clip-handle-left')) return;
       e.stopPropagation();
 
@@ -5579,8 +5650,9 @@ function renderTimelineClips() {
         if (!isDragging) return;
         isDragging = false;
         
-        window.removeEventListener('mousemove', onMove);
-        window.removeEventListener('mouseup', onUp);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
 
         recalcProjectDuration();
         updateTimelineScale();
@@ -5588,11 +5660,12 @@ function renderTimelineClips() {
         renderCanvas();
       };
 
-      window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', onUp);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     });
 
-    handleLeft.addEventListener('mousedown', (e) => {
+    handleLeft.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       saveUndoState();
       const group = selectedClipIds.size > 1 && selectedClipIds.has(clip.id)
@@ -5628,15 +5701,17 @@ function renderTimelineClips() {
         recalcProjectDuration(); updateTimelineScale(); renderTimelineClips(); renderCanvas();
       };
       const onUp = () => {
-        window.removeEventListener('mousemove', onMove);
-        window.removeEventListener('mouseup', onUp);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
         recalcProjectDuration(); updateTimelineScale(); renderTimelineClips(); renderCanvas();
       };
-      window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', onUp);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     });
 
-    handleRight.addEventListener('mousedown', (e) => {
+    handleRight.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       saveUndoState();
       const group = selectedClipIds.size > 1 && selectedClipIds.has(clip.id)
@@ -5673,12 +5748,14 @@ function renderTimelineClips() {
         recalcProjectDuration(); updateTimelineScale(); renderTimelineClips(); renderCanvas();
       };
       const onUp = () => {
-        window.removeEventListener('mousemove', onMove);
-        window.removeEventListener('mouseup', onUp);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
         recalcProjectDuration(); updateTimelineScale(); renderTimelineClips(); renderCanvas();
       };
-      window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', onUp);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     });
 
     trackRow.appendChild(clipEl);
